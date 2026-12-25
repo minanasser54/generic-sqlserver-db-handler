@@ -16,5 +16,6 @@ with DB("DWH") as db:
         )
 
     df = pd.DataFrame({"id": [1, 2,2], "name": ["Aali", "Saraa","mmm"]})
+    df = df.drop_duplicates(subset=["id"], keep="last")
     print(db.dml.upsert(df, "customers", ["id"], schema="etl_demo"))
     print(db.query("SELECT * FROM etl_demo.customers"))
