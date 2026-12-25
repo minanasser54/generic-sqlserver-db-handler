@@ -28,6 +28,9 @@ class DB:
 
     def execute(self, sql: str, params: tuple = ()) -> int:
         return q.execute(self.pool, sql, params)
+    
+    def query_chunks(self, sql: str, params: tuple = (), size: int = 50_000):
+        return q.query_chunks(self.pool, sql, params, size)
 
     def __enter__(self):
         return self

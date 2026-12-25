@@ -22,7 +22,16 @@ def query(pool: ConnectionPool, sql: str, params: tuple = ()) -> pd.DataFrame:
             pass
     return pd.DataFrame.from_records(rows, columns=columns, coerce_float=True)
 
-
+def query_chunks(pool, sql: str, params: tuple = (), size: int = 50_000):
+    """For a single SELECT. Holds one connection until the loop ends."""
+    with pool.connection() as conn, closing(conn.cursor()) as cur:
+        cur.execute(sql, params)
+        columns = [col[0] for col in cur.description]
+        while rows := cur.fetchmany(size):
+            yield pd.DataFrame.from_records(
+                [tuple(r) for r in rows], columns=columns, coerce_float=True
+            )
+            
 def execute(pool: ConnectionPool, sql: str, params: tuple = ()) -> int:
     """Runs a statement; returns the first row count (-1 if unknown)."""
     log.debug("execute: %s", sql)

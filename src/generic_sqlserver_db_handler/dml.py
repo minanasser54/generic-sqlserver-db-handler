@@ -10,24 +10,27 @@ from .pool import ConnectionPool
 log = get_logger(__name__)
 
 
-def _load(cur, table: str, df: pd.DataFrame) -> None:
+def _load(cur, table: str, df: pd.DataFrame, batch_size: int) -> None:
     cols = ", ".join(quote(c) for c in df.columns)
     marks = ", ".join("?" * len(df.columns))
-    rows = df.astype(object).where(df.notna(), None).to_numpy().tolist()
+    sql = f"INSERT INTO {table} ({cols}) VALUES ({marks})"
     cur.fast_executemany = True
-    cur.executemany(f"INSERT INTO {table} ({cols}) VALUES ({marks})", rows)
+    for start in range(0, len(df), batch_size):
+        part = df.iloc[start:start + batch_size]
+        rows = part.astype(object).where(part.notna(), None).to_numpy().tolist()
+        cur.executemany(sql, rows)
 
 
-def insert(pool: ConnectionPool, df: pd.DataFrame, table: str, schema: str = "dbo") -> int:
+def insert(pool, df, table: str, schema: str = "dbo", batch_size: int = 10_000) -> int:
     if df.empty:
         return 0
     with pool.connection() as conn, closing(conn.cursor()) as cur:
-        _load(cur, f"{quote(schema)}.{quote(table)}", df)
+        _load(cur, f"{quote(schema)}.{quote(table)}", df, batch_size)
     log.info("inserted %d rows into %s.%s", len(df), schema, table)
     return len(df)
 
 
-def _apply(pool, df, table, keys, schema, actions) -> dict[str, int]:
+def _apply(pool, df, table, keys, schema, actions, batch_size) -> dict[str, int]:
     """Stages df in a temp table, then applies actions in one transaction."""
     counts = dict.fromkeys(actions, 0)
     if df.empty:
@@ -58,7 +61,7 @@ def _apply(pool, df, table, keys, schema, actions) -> dict[str, int]:
             f"SELECT TOP 0 {col_list} INTO {stage} FROM {target} "
             f"UNION ALL SELECT TOP 0 {col_list} FROM {target}"
         )
-        _load(cur, stage, df)
+        _load(cur, stage, df, batch_size)  
         for action in actions:
             if action == "update" and not sets:
                 continue
@@ -69,13 +72,13 @@ def _apply(pool, df, table, keys, schema, actions) -> dict[str, int]:
     return counts
 
 
-def upsert(pool, df, table: str, keys: list[str], schema: str = "dbo"):
-    return _apply(pool, df, table, keys, schema, ("update", "insert"))
+def upsert(pool, df, table, keys, schema="dbo", batch_size=10_000):
+    return _apply(pool, df, table, keys, schema, ("update", "insert"), batch_size)
 
 
-def update(pool, df, table: str, keys: list[str], schema: str = "dbo"):
-    return _apply(pool, df, table, keys, schema, ("update",))
+def update(pool, df, table, keys, schema="dbo", batch_size=10_000):
+    return _apply(pool, df, table, keys, schema, ("update",), batch_size)
 
 
-def delete(pool, df, table: str, keys: list[str], schema: str = "dbo"):
-    return _apply(pool, df, table, keys, schema, ("delete",))
+def delete(pool, df, table, keys, schema="dbo", batch_size=10_000):
+    return _apply(pool, df, table, keys, schema, ("delete",), batch_size)
