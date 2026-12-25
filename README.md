@@ -25,7 +25,7 @@ A small SQL Server helper for everyday ETL work: connect, query into pandas, bat
 
 ## Install
 ```bash
-uv add git+https://github.com/<user>/generic-sqlserver-db-handler.git
+uv add git+https://github.com/minanasser54/generic-sqlserver-db-handler.git
 ```
 For local development of the library:
 ```bash
