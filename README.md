@@ -10,6 +10,9 @@ A small SQL Server helper for everyday ETL work: connect, query into pandas, bat
 - [Query](#query)
 - [Load data](#load-data)
 - [Explore](#explore)
+- [Table operations](#table-operations)
+- [Errors](#errors)
+- [Examples](#examples)
 - [Manage objects](#manage-objects)
 - [Multiple and concurrent connections](#multiple-and-concurrent-connections)
 - [Logging](#logging)
@@ -120,6 +123,60 @@ db.explore.tables()            # or tables("stg")
 db.explore.columns("orders", "stg")
 ```
 
+## Table operations
+Shortcuts that take `(db, schema, table, ...)`. Note the order: `db.dml` and `db.ddl` take `table` first.
+
+```python
+from generic_sqlserver_db_handler import DB, tableops as ops
+
+with DB("DWH") as db:
+    for chunk in ops.select_all(db, "stg", "orders", batch_size=50_000):
+        ...
+    ops.select_where(db, "stg", "orders", {"country": "EG", "deleted_at": None})
+```
+
+| Function | Does |
+|---|---|
+| `select_all(…, batch_size, columns)` | All rows, in chunks |
+| `select_where(…, filters, columns)` | Rows matching all filters; `None` means `IS NULL` |
+| `select_since(…, column, value)` | Rows above a watermark, in chunks |
+| `head(…, n)`, `sample(…, n)` | First or random rows |
+| `distinct(…, column)` | Distinct values |
+| `exists`, `count`, `max_value(…, column)` | Quick checks |
+| `null_counts` | Nulls per column (table must have rows) |
+| `duplicates(…, keys)` | Keys that repeat |
+| `table_sizes(db, schema)` | Approximate row counts; needs `VIEW DATABASE STATE` |
+| `create_from_df(…, df)` | Create a table from a DataFrame and load it |
+| `delete_where(…, filters)` | **Deletes** matching rows |
+| `dedupe(…, keys, order_by)` | **Deletes** duplicates, keeping the highest `order_by` |
+| `truncate`, `drop_if_exists` | **Removes** all rows, or the table |
+| `copy_to(source, schema, table, target, …)` | Appends into an existing table, across databases |
+| `export_csv(…, path)` | Writes a CSV file |
+
+`copy_to` commits per batch, so a failure leaves a partial copy.
+
+## Errors
+Invalid keys in `upsert`, `update` or `delete` raise `KeyValidationError` (a `ValueError`) showing the offending rows.
+
+```python
+from generic_sqlserver_db_handler import KeyValidationError
+
+try:
+    db.dml.upsert(df, "orders", ["id"])
+except KeyValidationError as error:
+    print(error)
+    df = df.drop_duplicates(subset=["id"], keep="last")
+```
+Database errors are raised as `pyodbc.Error`.
+
+## Examples
+Run from the repo root:
+```bash
+uv run examples/01_explore.py
+uv run examples/02_upsert.py
+uv run examples/03_chunked_copy.py
+```
+
 ## Manage objects
 ```python
 db.ddl.create_database("demo")
@@ -177,6 +234,8 @@ Use `DEBUG` to see query text. Use one of the two options, not both, or lines ap
 | `dml.py` | Batch insert, update, delete, upsert |
 | `ddl.py` | Create, modify, drop, clone, backup |
 | `explore.py` | Metadata exploration |
+| `tableops.py` | Table shortcuts |
+| `exceptions.py` | Library errors |
 | `logger.py` | Logging |
 
 ## Testing
