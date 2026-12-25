@@ -20,17 +20,17 @@ def test_multi_db_large():
             ))
         assert names == ["facebook_meta", "tempdb"]
 
-        tgt.ddl.create_table(name, {"id": "INT PRIMARY KEY", "val": "FLOAT"})
+        src.ddl.create_table(name, {"id": "INT PRIMARY KEY", "val": "FLOAT"})
         try:
             start = time.perf_counter()
-            tgt.dml.insert(df, name)
+            src.dml.insert(df, name)
             print(f"insert: {time.perf_counter() - start:.1f}s")
 
             start = time.perf_counter()
-            assert tgt.dml.upsert(df, name, ["id"]) == {"update": n, "insert": 0}
+            assert src.dml.upsert(df, name, ["id"]) == {"update": n, "insert": 0}
             print(f"upsert: {time.perf_counter() - start:.1f}s")
 
-            chunks = tgt.query_chunks(f"SELECT * FROM dbo.{name}")
+            chunks = src.query_chunks(f"SELECT * FROM dbo.{name}")
             assert sum(len(c) for c in chunks) == n
         finally:
-            tgt.ddl.drop_table(name)
+            src.ddl.drop_table(name)
