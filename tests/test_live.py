@@ -27,14 +27,14 @@ def test_live_connection(pool):
         row = conn.cursor().execute("SELECT DB_NAME(), SUSER_SNAME()").fetchone()
 
     print(row)
-    assert row[0].lower() == "facebook_meta"
+    assert row[0].lower() == "dbname"
 
 
 def test_live_query(pool):
     df = query(pool, "SELECT ? AS id, DB_NAME() AS db", (1,))
 
     assert df.loc[0, "id"] == 1
-    assert df.loc[0, "db"].lower() == "facebook_meta"
+    assert df.loc[0, "db"].lower() == "dbname"
 
 
 def test_live_explore(pool):

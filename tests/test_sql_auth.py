@@ -13,5 +13,5 @@ def test_sql_login():
     with db:
         row = db.query("SELECT SUSER_SNAME() AS who, DB_NAME() AS db").iloc[0]
 
-    assert row.who == "DataEngineers_ReadOnly"  # change if you use another login
-    assert row.db.lower() == "wdaccesscontrol"
+    assert row.who == "username" 
+    assert row.db.lower() == "dbname"

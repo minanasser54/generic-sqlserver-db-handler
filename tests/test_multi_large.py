@@ -18,7 +18,7 @@ def test_multi_db_large():
             names = list(ex.map(
                 lambda db: db.query("SELECT DB_NAME() AS d").d[0].lower(), (src, tgt)
             ))
-        assert names == ["facebook_meta", "tempdb"]
+        assert names == ["dbname", "tempdb"]
 
         src.ddl.create_table(name, {"id": "INT PRIMARY KEY", "val": "FLOAT"})
         try:
