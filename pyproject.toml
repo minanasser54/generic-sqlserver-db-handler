@@ -12,9 +12,6 @@ dependencies = [
     "pyodbc>=5.5.0",
 ]
 
-[project.scripts]
-generic-sqlserver-db-handler = "generic_sqlserver_db_handler:main"
-
 [build-system]
 requires = ["uv_build>=0.12.5,<0.13.0"]
 build-backend = "uv_build"
