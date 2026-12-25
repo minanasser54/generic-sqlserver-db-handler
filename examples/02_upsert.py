@@ -15,6 +15,6 @@ with DB("DWH") as db:
             schema="etl_demo",
         )
 
-    df = pd.DataFrame({"id": [1, 2], "name": ["Ali", "Sara"]})
+    df = pd.DataFrame({"id": [1, 2,2], "name": ["Aali", "Saraa","mmm"]})
     print(db.dml.upsert(df, "customers", ["id"], schema="etl_demo"))
     print(db.query("SELECT * FROM etl_demo.customers"))

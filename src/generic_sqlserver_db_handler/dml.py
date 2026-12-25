@@ -6,6 +6,7 @@ import pandas as pd
 from .ddl import quote
 from .logger import get_logger
 from .pool import ConnectionPool
+from .exceptions import KeyValidationError
 
 log = get_logger(__name__)
 
@@ -21,6 +22,28 @@ def _load(cur, table: str, df: pd.DataFrame, batch_size: int) -> None:
         cur.executemany(sql, rows)
 
 
+def _check_keys(df: pd.DataFrame, keys: list[str]) -> None:
+    if not keys:
+        raise KeyValidationError("No key columns given, e.g. keys=['id']")
+
+    missing = [k for k in keys if k not in df.columns]
+    if missing:
+        raise KeyValidationError(
+            f"Key columns {missing} not in DataFrame columns {list(df.columns)}"
+        )
+
+    nulls = df[df[keys].isna().any(axis=1)]
+    if not nulls.empty:
+        raise KeyValidationError(
+            f"{len(nulls)} rows have null keys, first rows:\n{nulls.head()}"
+        )
+
+    dupes = df[df.duplicated(keys, keep=False)]
+    if not dupes.empty:
+        raise KeyValidationError(
+            f"{len(dupes)} rows share a key on {keys}, first rows:\n{dupes.head()}"
+        )
+
 def insert(pool, df, table: str, schema: str = "dbo", batch_size: int = 10_000) -> int:
     if df.empty:
         return 0
@@ -35,8 +58,11 @@ def _apply(pool, df, table, keys, schema, actions, batch_size) -> dict[str, int]
     counts = dict.fromkeys(actions, 0)
     if df.empty:
         return counts
-    if not keys or df[keys].isna().any().any() or df.duplicated(keys).any():
-        raise ValueError("keys must be given, non-null and unique")
+    
+    # if not keys or df[keys].isna().any().any() or df.duplicated(keys).any():
+    #     raise ValueError("keys must be given, non-null and unique")
+    
+    _check_keys(df, keys)
 
     target = f"{quote(schema)}.{quote(table)}"
     stage = f"##stg_{uuid4().hex}"
