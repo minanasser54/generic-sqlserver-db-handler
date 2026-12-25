@@ -1,12 +1,15 @@
 import pytest
 from pydantic import ValidationError
 from uuid import uuid4
+import pandas as pd
+
 
 from generic_sqlserver_db_handler.config import load_config
 from generic_sqlserver_db_handler.pool import ConnectionPool
 from generic_sqlserver_db_handler.query import query
 from generic_sqlserver_db_handler import explore
 from generic_sqlserver_db_handler import ddl
+from generic_sqlserver_db_handler import dml
 
 @pytest.fixture
 def pool():
@@ -58,3 +61,16 @@ def test_live_ddl(pool):
         ddl.drop_table(pool, name)
         if copy in set(explore.tables(pool, "dbo").TABLE_NAME):
             ddl.drop_table(pool, copy)
+
+
+
+def test_live_dml(pool):
+    name = f"zz_test_{uuid4().hex[:8]}"
+    ddl.create_table(pool, name, {"id": "INT PRIMARY KEY", "note": "NVARCHAR(50) NULL"})
+    try:
+        dml.insert(pool, pd.DataFrame({"id": [1, 2], "note": ["a", None]}), name)
+        new = pd.DataFrame({"id": [2, 3], "note": ["b", "c"]})
+        assert dml.upsert(pool, new, name, ["id"]) == {"update": 1, "insert": 1}
+        assert dml.delete(pool, new[["id"]], name, ["id"]) == {"delete": 2}
+    finally:
+        ddl.drop_table(pool, name)
