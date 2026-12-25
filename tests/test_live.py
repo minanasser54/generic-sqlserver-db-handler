@@ -1,10 +1,12 @@
 import pytest
 from pydantic import ValidationError
+from uuid import uuid4
 
 from generic_sqlserver_db_handler.config import load_config
 from generic_sqlserver_db_handler.pool import ConnectionPool
 from generic_sqlserver_db_handler.query import query
 from generic_sqlserver_db_handler import explore
+from generic_sqlserver_db_handler import ddl
 
 @pytest.fixture
 def pool():
@@ -22,17 +24,14 @@ def test_live_connection(pool):
         row = conn.cursor().execute("SELECT DB_NAME(), SUSER_SNAME()").fetchone()
 
     print(row)
-    assert row[0].lower() == "facebook_meta"
-
+    assert row[0].lower() == "datawarehouse"
 
 
 def test_live_query(pool):
     df = query(pool, "SELECT ? AS id, DB_NAME() AS db", (1,))
 
     assert df.loc[0, "id"] == 1
-    assert df.loc[0, "db"].lower() == "facebook_meta"
-
-
+    assert df.loc[0, "db"].lower() == "datawarehouse"
 
 
 def test_live_explore(pool):
@@ -44,3 +43,18 @@ def test_live_explore(pool):
     cols = explore.columns(pool, first.TABLE_NAME, first.TABLE_SCHEMA)
     print(cols)
     assert not cols.empty
+
+
+
+def test_live_ddl(pool):
+    name = f"zz_test_{uuid4().hex[:8]}"
+    copy = f"{name}_copy"
+    ddl.create_table(pool, name, {"id": "INT NOT NULL"})
+    try:
+        ddl.add_column(pool, name, "note", "NVARCHAR(50) NULL")
+        ddl.clone_table(pool, name, copy)
+        assert len(explore.columns(pool, copy)) == 2
+    finally:
+        ddl.drop_table(pool, name)
+        if copy in set(explore.tables(pool, "dbo").TABLE_NAME):
+            ddl.drop_table(pool, copy)
