@@ -4,7 +4,7 @@ from pydantic import ValidationError
 from generic_sqlserver_db_handler.config import load_config
 from generic_sqlserver_db_handler.pool import ConnectionPool
 from generic_sqlserver_db_handler.query import query
-
+from generic_sqlserver_db_handler import explore
 
 @pytest.fixture
 def pool():
@@ -31,3 +31,16 @@ def test_live_query(pool):
 
     assert df.loc[0, "id"] == 1
     assert df.loc[0, "db"].lower() == "facebook_meta"
+
+
+
+
+def test_live_explore(pool):
+    tables = explore.tables(pool)
+    print(tables.head())
+    assert not tables.empty
+
+    first = tables.iloc[0]
+    cols = explore.columns(pool, first.TABLE_NAME, first.TABLE_SCHEMA)
+    print(cols)
+    assert not cols.empty
